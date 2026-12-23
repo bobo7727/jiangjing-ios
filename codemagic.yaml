@@ -120,3 +120,49 @@ workflows:
         auth: integration
         submit_to_testflight: false  # 仍上传 App Store Connect；不自动提交 Beta 审核
         submit_to_app_store: false
+
+  ios-iap-screenshots:
+    name: IAP review screenshots - no publishing
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: "26.6"
+    scripts:
+      - name: Render the real purchase pages on a simulator
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          mkdir -p build/iap-screenshots
+          git log -1 --format="Build commit: %H %s" | tee build/commit.txt
+          source scripts/install-xcodegen.sh
+          "$XCODEGEN_BIN" generate
+          # One large iPhone per installed iOS runtime, newest first: StoreKitTest is not reliable on every runtime.
+          xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          runtimes = sorted((r for r in devices if "SimRuntime.iOS" in r),
+                            key=lambda r: [int(n) for n in re.findall(r"[0-9]+", r.split("iOS")[-1])], reverse=True)
+          for runtime in runtimes:
+              phones = [d for d in devices[runtime] if "iPhone" in d["name"]]
+              phones.sort(key=lambda d: "Pro Max" not in d["name"])
+              if phones:
+                  print(phones[0]["udid"], runtime.rsplit(".", 1)[-1], phones[0]["name"])
+          ' | tee build/simulators.txt
+          while read -r udid runtime name <&3; do
+            echo "Trying $name ($runtime)"
+            rm -f build/iap-screenshots/*.png
+            if xcodebuild test -project JiangJing.xcodeproj -scheme JiangJing \
+              -destination "id=$udid" -only-testing:JiangJingTests/IAPReviewScreenshotTests \
+              -testLanguage en -testRegion US -derivedDataPath build/DerivedData \
+              CODE_SIGNING_ALLOWED=NO < /dev/null > "build/test-$runtime.log" 2>&1; then
+              echo "$name ($runtime)" | tee build/iap-screenshots/simulator.txt
+              break
+            fi
+            grep -E "error:|failed" "build/test-$runtime.log" | head -40 || true
+          done 3< build/simulators.txt
+          test -s build/iap-screenshots/iap-tip-support.png
+          test -s build/iap-screenshots/iap-pro-paywall.png
+    artifacts:
+      - build/iap-screenshots/*
+      - build/*.log
+      - build/*.txt
