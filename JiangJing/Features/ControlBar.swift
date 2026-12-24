@@ -100,7 +100,7 @@ struct ControlBar: View {
             model.cycleTorch()
         }
         .accessibilityLabel(L10n.a11yTorch)
-        .accessibilityValue(model.torchLevel.title)
+        .accessibilityValue(model.torchLevel == .off ? L10n.a11yTorchOff : model.torchLevel.title)
     }
 
     private var shutterButton: some View {

@@ -56,6 +56,7 @@ enum L10n {
     static var a11yRecord: String { String(localized: "a11y.record") }
     static var a11yStop: String { String(localized: "a11y.stop") }
     static var a11yTorch: String { String(localized: "a11y.torch") }
+    static var a11yTorchOff: String { String(localized: "a11y.torch.off") }
     static var a11yAudioOn: String { String(localized: "a11y.audio.on") }
     static var a11yAudioOff: String { String(localized: "a11y.audio.off") }
     static var a11yShare: String { String(localized: "a11y.share") }

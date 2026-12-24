@@ -1,0 +1,158 @@
+# Signed iOS build uploaded to TestFlight, the GitHub Actions form of the
+# ios-testflight workflow in codemagic.yaml. Upload only: nothing is submitted
+# for beta review or App Store review.
+#
+# This repository is public, so its logs and artifacts are too: no artifacts are
+# uploaded at all. Starts only from an ios-testflight/* tag. The secrets live in
+# the environment `appstore`, which must allow only those tags. Setup and
+# release steps: docs/github-release.md.
+name: iOS TestFlight
+
+on:
+  push:
+    tags: ["ios-testflight/*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash # -eo pipefail, so a piped command cannot hide a failure
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  # No secrets here.
+  checks:
+    name: Tag and script tests (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag matches the version and build number
+        run: python3 scripts/release_signing.py check-tag "$GITHUB_REF_NAME"
+      - name: Repository checks and script tests
+        run: |
+          python3 scripts/check-repository.py
+          python3 scripts/check-i18n.py
+          python3 scripts/check-store.py
+          python3 -m unittest discover -s Tests -p 'test_*.py' -v
+      - name: Privacy policy pages are public
+        run: python3 scripts/check-release-policy.py
+
+  # swift test, the simulator tests and both unsigned builds, on this commit and
+  # in this run. No secrets are passed. Nothing below starts unless it passes.
+  tests:
+    name: Tests
+    needs: checks
+    uses: ./.github/workflows/ci.yml
+
+  # Runs only the checked out script.
+  preflight:
+    name: Secrets, certificate, profile and build number (Linux)
+    needs: [checks, tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: appstore
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check signing inputs
+        env:
+          IOS_DIST_P12_BASE64: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: python3 scripts/release_signing.py preflight
+
+  # No caches: another workflow could have written them. XcodeGen is checked
+  # against a pinned hash and has run before the first secret is used.
+  testflight:
+    name: Signed build and upload (macOS)
+    needs: [checks, tests, preflight]
+    runs-on: macos-26 # standard runner, free for a public repository
+    timeout-minutes: 45
+    environment: appstore
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned XcodeGen and generate the project
+        run: |
+          git log -1 --format="Build commit: %H %s"
+          xcodebuild -version
+          source scripts/install-xcodegen.sh
+          "$XCODEGEN_BIN" generate
+          test -f JiangJing.xcodeproj/xcshareddata/xcschemes/JiangJing.xcscheme
+      # "Re-run failed jobs" keeps the earlier preflight result, and the number
+      # may have been taken since.
+      - name: Check the build number again
+        env:
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: python3 scripts/release_signing.py check-build-number
+      - name: Set up the temporary keychain and profile
+        env:
+          IOS_DIST_P12_BASE64: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: scripts/ios_signing.sh setup
+      # The archive action builds the app target only, so these command line
+      # settings reach no test target.
+      - name: Archive and export the signed IPA
+        run: |
+          profile="$(cat "$RUNNER_TEMP/signing/profile-path")"
+          profile_name="$(python3 scripts/release_signing.py profile-name "$profile")"
+          python3 scripts/release_signing.py export-options "$profile" "$RUNNER_TEMP/export_options.plist"
+          xcodebuild archive -quiet -project JiangJing.xcodeproj -scheme JiangJing \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/JiangJing.xcarchive -derivedDataPath build/ReleaseDerivedData \
+            CODE_SIGN_STYLE=Manual 'CODE_SIGN_IDENTITY=Apple Distribution' \
+            "PROVISIONING_PROFILE_SPECIFIER=$profile_name" SWIFT_STRICT_CONCURRENCY=complete
+          xcodebuild -exportArchive -quiet -archivePath build/JiangJing.xcarchive \
+            -exportOptionsPlist "$RUNNER_TEMP/export_options.plist" -exportPath build/ipa
+      - name: Check the archived app and its signature
+        run: |
+          APP=build/JiangJing.xcarchive/Products/Applications/JiangJing.app
+          ls -l build/ipa/*.ipa
+          codesign --verify --strict "$APP"
+          python3 scripts/verify-app.py "$APP"
+          python3 scripts/release_signing.py verify-app "$APP"
+      - name: Upload to TestFlight
+        env:
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: |
+          export API_PRIVATE_KEYS_DIR="$RUNNER_TEMP/private_keys"
+          python3 scripts/release_signing.py decode ASC_API_KEY_P8_BASE64 \
+            "$API_PRIVATE_KEYS_DIR/AuthKey_$ASC_API_KEY_ID.p8"
+          status=0
+          out=$(xcrun altool --upload-app -f build/ipa/*.ipa -t ios \
+            --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_ISSUER_ID" 2>&1) || status=$?
+          printf '%s\n' "$out"
+          # altool has reported failures with exit status 0.
+          if [ "$status" != 0 ] || grep -qE 'UPLOAD FAILED|ERROR ITMS|Failed to upload' <<<"$out"; then
+            echo "FAIL upload (altool exit $status)" >&2
+            exit 1
+          fi
+          grep -qE 'UPLOAD SUCCEEDED|No errors uploading' <<<"$out" || {
+            echo "FAIL altool did not report success" >&2
+            exit 1
+          }
+      - name: Remove keychain, certificate, profile and API key
+        if: always()
+        run: scripts/ios_signing.sh cleanup

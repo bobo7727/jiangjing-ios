@@ -316,19 +316,23 @@ private struct RecordingClock: View {
 
     var body: some View {
         TimelineView(.periodic(from: startedAt, by: 0.5)) { context in
+            let elapsed = ClockFormat.string(from: context.date.timeIntervalSince(startedAt))
             HStack(spacing: 8) {
                 Circle()
                     .fill(Color.red)
                     .frame(width: 10, height: 10)
-                Text(ClockFormat.string(from: context.date.timeIntervalSince(startedAt)))
+                Text(elapsed)
                     .font(.system(.body, design: .rounded).weight(.semibold).monospacedDigit())
                     .foregroundStyle(.white)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(.black.opacity(0.55), in: Capsule())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.actionRecord)
+            .accessibilityValue(elapsed)
+            .accessibilityAddTraits(.updatesFrequently)
         }
-        .accessibilityLabel(L10n.actionRecord)
     }
 }
 
