@@ -15,6 +15,9 @@
   export-options PATH OUT
                       Write the export options for the profile at PATH.
   verify-app APP      The archived app carries the expected identity.
+  codemagic-build-number COUNTER LATEST
+                      For codemagic.yaml: the number to build, above both App
+                      Store Connect's LATEST and every number GitHub has used.
 
 Standard library plus the openssl command. Secrets come from the environment;
 they are never printed, and the logs of this public repository must not carry
@@ -139,9 +142,10 @@ def check_profile(profile, certificates=None, now=None):
         errors.append("profile has expired (%s)" % expires)
     if certificates is not None and not set(certificates) & set(profile.get("DeveloperCertificates") or []):
         errors.append("profile does not include the certificate in the .p12")
-    # Both end up in a path or on a command line.
-    for key in ("Name", "UUID"):
-        if not re.fullmatch(r"[A-Za-z0-9 ._()-]+", str(profile.get(key, ""))):
+    # The name goes into an xcodebuild setting (letters of any language are fine,
+    # quotes and $ are not); the UUID goes into a file path.
+    for key, pattern in (("Name", r"[\w ._()-]+"), ("UUID", r"[A-Za-z0-9-]+")):
+        if not re.fullmatch(pattern, str(profile.get(key, ""))):
             errors.append("profile %s is missing or has unexpected characters" % key)
     if errors:
         raise CheckError("; ".join(errors))
@@ -162,6 +166,15 @@ def check_tag(tag, root=ROOT):
     expected = "%s%s-%d" % (TAG_PREFIX, version, build)
     if tag != expected:
         raise CheckError("tag %r does not match project.yml; expected %s" % (tag, expected))
+
+
+def codemagic_build_number(counter, latest, root=ROOT):
+    """GitHub uploads exactly project.yml's number, so staying above it also
+    covers an upload that App Store Connect does not list yet."""
+    if not re.fullmatch(r"[1-9][0-9]*", latest):
+        # The app has builds, so an empty or odd answer is a failed lookup.
+        raise CheckError("no latest build number from App Store Connect: %r" % latest)
+    return max(counter, int(latest) + 1, project_versions(root)[1] + 1)
 
 
 def _b64url(data):
@@ -327,6 +340,9 @@ def main(argv=None):
     e.add_argument("profile", type=Path)
     e.add_argument("out", type=Path)
     sub.add_parser("verify-app").add_argument("app", type=Path)
+    m = sub.add_parser("codemagic-build-number")
+    m.add_argument("counter", type=int)
+    m.add_argument("latest")
     args = parser.parse_args(argv)
 
     try:
@@ -344,6 +360,8 @@ def main(argv=None):
             print(read_profile(args.profile)["Name"])
         elif args.command == "export-options":
             args.out.write_bytes(plistlib.dumps(export_options(read_profile(args.profile)["Name"])))
+        elif args.command == "codemagic-build-number":
+            print(codemagic_build_number(args.counter, args.latest))
         else:
             verify_app(args.app)
     except CheckError as error:

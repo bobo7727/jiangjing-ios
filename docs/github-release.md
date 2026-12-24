@@ -29,5 +29,5 @@
 
 1. `project.yml` 里两处 `MARKETING_VERSION` 和两处 `CURRENT_PROJECT_VERSION` 改好（工程文件同步）。构建号必须大于 App Store Connect 里已有的最大值（线上是 1.1.0 (17)）。
 2. 合入后打 tag 并推送，tag 必须和版本、构建号一致：`git tag ios-testflight/1.1.1-18 <提交> && git push <远端> ios-testflight/1.1.1-18`。
-3. 依次跑：tag 和脚本检查（无密钥）→ 密钥、证书、描述文件、构建号预检 → macOS 签名、归档、上传。
+3. 依次跑：tag 和脚本检查（无密钥）→ 完整的 [ci.yml](../.github/workflows/ci.yml)：`swift test`、模拟器测试、两个不签名编译（无密钥）→ 密钥、证书、描述文件、构建号预检 → macOS 签名、归档、上传。任何一步失败，后面的都不会开始。
 4. 等 Apple 处理完，在 TestFlight → Internal Testing 组里手动添加这个 build。

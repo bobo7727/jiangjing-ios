@@ -154,6 +154,21 @@ class PreflightTest(Fixtures):
         self.assertFails("not above App Store Connect", build=18, latest=18)
         self.assertFails("not above App Store Connect", build=19, latest=200)
 
+    def test_profile_name_may_be_chinese(self):
+        data = b64(self.signed_profile(self.profile(Name="匠镜 App Store")))
+        self.preflight(IOS_PROFILE_BASE64=data)
+        data = b64(self.signed_profile(self.profile(Name="$(HOME)")))
+        self.assertFails("unexpected characters", IOS_PROFILE_BASE64=data)
+
+    def test_codemagic_number_is_above_github_and_app_store_connect(self):
+        root = self.project(build=25)
+        self.assertEqual(release.codemagic_build_number(20, "17", root), 26)  # GitHub's 25 not listed yet
+        self.assertEqual(release.codemagic_build_number(20, "40", root), 41)
+        self.assertEqual(release.codemagic_build_number(60, "40", root), 60)
+        for latest in ("", "None", "0"):
+            with self.assertRaisesRegex(release.CheckError, "no latest build number"):
+                release.codemagic_build_number(20, latest, root)
+
     def test_latest_build_reads_every_page(self):
         pages = {
             "apps": {"data": [{"id": "1", "attributes": {"bundleId": release.BUNDLE_ID}}]},
@@ -223,6 +238,19 @@ class ReleaseFilesTest(unittest.TestCase):
         self.assertEqual(set(re.findall(r"MARKETING_VERSION = ([^;]+);", pbxproj)), {version})
         self.assertEqual(set(re.findall(r"CURRENT_PROJECT_VERSION = ([^;]+);", pbxproj)), {str(build)})
 
+    def test_tests_gate_the_signing_jobs(self):
+        signed = (ROOT / ".github/workflows/ios-testflight.yml").read_text(encoding="utf-8")
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_call:", ci)
+        self.assertIn("swift test", ci)
+        self.assertIn("xcodebuild test", ci)
+        jobs = dict(re.findall(r"^  (\w+):\n((?:    .*\n|\s*\n)+)", signed.split("\njobs:\n")[1], re.M))
+        self.assertIn("uses: ./.github/workflows/ci.yml", jobs["tests"])
+        for name, body in jobs.items():
+            if "secrets." in body:
+                self.assertRegex(body, r"needs: \[checks, tests[,\]]", name)
+                self.assertNotIn("if: always", body.split("steps:")[0], name)
+
     def test_workflows_keep_secrets_away_from_pull_requests(self):
         workflows = ROOT / ".github/workflows"
         ci = (workflows / "ci.yml").read_text(encoding="utf-8")
@@ -236,7 +264,9 @@ class ReleaseFilesTest(unittest.TestCase):
             self.assertIn("permissions:\n  contents: read\n", text)
             self.assertNotIn("upload-artifact", text)
             for action in re.findall(r"uses:\s*(\S+)", text):
-                self.assertRegex(action, r"@[0-9a-f]{40}$")
+                if action != "./.github/workflows/ci.yml":  # same commit as the caller
+                    self.assertRegex(action, r"@[0-9a-f]{40}$")
+            self.assertNotIn("secrets: inherit", text)
         self.assertEqual(set(re.findall(r"secrets\.(\w+)", signed)), set(release.SECRET_NAMES))
 
 

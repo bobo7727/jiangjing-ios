@@ -8,6 +8,7 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call: # ios-testflight.yml runs this before anything is signed
 
 permissions:
   contents: read

@@ -79,7 +79,12 @@ test -f JiangJing.xcodeproj/xcshareddata/xcschemes/JiangJing.xcscheme
     r"""#!/usr/bin/env bash
 set -euo pipefail
 xcode-project use-profiles
-xcrun agvtool new-version -all "$PROJECT_BUILD_NUMBER"
+APP_ID=$(app-store-connect apps list --bundle-id-identifier com.jiangjing.magnifier --strict-match-identifier --json |
+  python3 -c 'import json, sys; apps = json.load(sys.stdin); assert len(apps) == 1, apps; print(apps[0]["id"])')
+LATEST=$(app-store-connect get-latest-build-number "$APP_ID" --all-versions)
+BUILD_NUMBER=$(python3 scripts/release_signing.py codemagic-build-number "$PROJECT_BUILD_NUMBER" "$LATEST")
+echo "Build number $BUILD_NUMBER (counter $PROJECT_BUILD_NUMBER, App Store Connect has $LATEST)"
+xcrun agvtool new-version -all "$BUILD_NUMBER"
 """,
     r"""#!/usr/bin/env bash
 set -euo pipefail

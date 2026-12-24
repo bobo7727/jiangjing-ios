@@ -47,10 +47,17 @@ jobs:
       - name: Privacy policy pages are public
         run: python3 scripts/check-release-policy.py
 
-  # Cheap, and before any macOS build. Runs only the checked out script.
+  # swift test, the simulator tests and both unsigned builds, on this commit and
+  # in this run. No secrets are passed. Nothing below starts unless it passes.
+  tests:
+    name: Tests
+    needs: checks
+    uses: ./.github/workflows/ci.yml
+
+  # Runs only the checked out script.
   preflight:
     name: Secrets, certificate, profile and build number (Linux)
-    needs: checks
+    needs: [checks, tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: appstore
@@ -72,7 +79,7 @@ jobs:
   # against a pinned hash and has run before the first secret is used.
   testflight:
     name: Signed build and upload (macOS)
-    needs: [checks, preflight]
+    needs: [checks, tests, preflight]
     runs-on: macos-26 # standard runner, free for a public repository
     timeout-minutes: 45
     environment: appstore
@@ -110,12 +117,12 @@ jobs:
           profile="$(cat "$RUNNER_TEMP/signing/profile-path")"
           profile_name="$(python3 scripts/release_signing.py profile-name "$profile")"
           python3 scripts/release_signing.py export-options "$profile" "$RUNNER_TEMP/export_options.plist"
-          xcodebuild archive -project JiangJing.xcodeproj -scheme JiangJing \
+          xcodebuild archive -quiet -project JiangJing.xcodeproj -scheme JiangJing \
             -configuration Release -destination 'generic/platform=iOS' \
             -archivePath build/JiangJing.xcarchive -derivedDataPath build/ReleaseDerivedData \
             CODE_SIGN_STYLE=Manual 'CODE_SIGN_IDENTITY=Apple Distribution' \
             "PROVISIONING_PROFILE_SPECIFIER=$profile_name" SWIFT_STRICT_CONCURRENCY=complete
-          xcodebuild -exportArchive -archivePath build/JiangJing.xcarchive \
+          xcodebuild -exportArchive -quiet -archivePath build/JiangJing.xcarchive \
             -exportOptionsPlist "$RUNNER_TEMP/export_options.plist" -exportPath build/ipa
       - name: Check the archived app and its signature
         run: |
