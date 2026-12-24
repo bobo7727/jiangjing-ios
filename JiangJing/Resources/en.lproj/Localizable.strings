@@ -54,6 +54,7 @@
 "a11y.record" = "Start recording";
 "a11y.stop" = "Stop recording";
 "a11y.torch" = "Torch brightness";
+"a11y.torch.off" = "Off";
 "a11y.audio.on" = "Record sound, on";
 "a11y.audio.off" = "Record sound, off";
 "a11y.share" = "Share";

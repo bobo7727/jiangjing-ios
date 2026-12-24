@@ -54,6 +54,7 @@
 "a11y.record" = "開始錄影";
 "a11y.stop" = "停止錄影";
 "a11y.torch" = "手電筒亮度";
+"a11y.torch.off" = "已關閉";
 "a11y.audio.on" = "錄影收錄聲音，已開啟";
 "a11y.audio.off" = "錄影不收錄聲音，已關閉";
 "a11y.share" = "分享";

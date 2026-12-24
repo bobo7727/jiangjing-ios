@@ -413,7 +413,7 @@ final class CameraController: NSObject, ObservableObject {
         do { record = try media.reserve(.photo) }
         catch {
             capture.finish()
-            alert = AppAlert(title: L10n.recordFailedTitle, message: L10n.recordFailedBody)
+            alert = AppAlert(title: L10n.storageTitle, message: L10n.storageBody)
             return
         }
         let url = media.url(for: record)
