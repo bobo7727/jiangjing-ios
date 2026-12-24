@@ -422,12 +422,23 @@ final class CameraController: NSObject, ObservableObject {
         frameQueue.async { [weak self] in
             guard let self else { return }
             let buffer = self.frameState.snapshot(for: generation)
-            let rendered = buffer.flatMap { self.render(buffer: $0, previewSize: size, to: url) }
+            let still = buffer.flatMap { self.render(buffer: $0, previewSize: size) }
+            let written = PhotoFile.write(still, to: url)
+            if case .failure(.storage) = written {
+                self.logger.error("Could not write the photo file")
+            }
             Task { @MainActor in
                 self.capture.finish()
-                self.media.finish(record.id, complete: rendered != nil)
-                guard let rendered else {
-                    self.alert = AppAlert(title: L10n.captureNotReadyTitle, message: L10n.captureNotReadyBody)
+                let rendered: UIImage
+                switch written {
+                case .success(let image):
+                    rendered = image
+                    self.media.finish(record.id, complete: true)
+                case .failure(let failure):
+                    self.media.finish(record.id, complete: false)
+                    self.alert = failure == .storage
+                        ? AppAlert(title: L10n.storageTitle, message: L10n.storageBody)
+                        : AppAlert(title: L10n.captureNotReadyTitle, message: L10n.captureNotReadyBody)
                     return
                 }
                 // Keep the media even if the app was backgrounded while rendering.
@@ -912,7 +923,7 @@ final class CameraController: NSObject, ObservableObject {
 
     // MARK: - Still image
 
-    private func render(buffer: CVPixelBuffer, previewSize: CGSize, to url: URL) -> UIImage? {
+    private func render(buffer: CVPixelBuffer, previewSize: CGSize) -> (image: UIImage, data: Data)? {
         var image = CIImage(cvPixelBuffer: buffer)
         // Portrait rotation is requested on the connection. If a device still
         // delivers a landscape buffer, rotate the back camera upright.
@@ -935,13 +946,7 @@ final class CameraController: NSObject, ObservableObject {
         guard let cgImage = ciContext.createCGImage(image, from: image.extent) else { return nil }
         let uiImage = UIImage(cgImage: cgImage)
         guard let data = uiImage.jpegData(compressionQuality: MagnifierConfig.jpegQuality) else { return nil }
-        do {
-            try data.write(to: url, options: .atomic)
-        } catch {
-            logger.error("Could not write JPEG: \(error.localizedDescription, privacy: .public)")
-            return nil
-        }
-        return uiImage
+        return (uiImage, data)
     }
 
     private func thumbnail(for url: URL) -> UIImage? {

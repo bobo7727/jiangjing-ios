@@ -67,3 +67,19 @@ struct AudioPreference: Sendable {
     mutating func select(_ enabled: Bool) { requested = enabled }
     func restore(attach: () -> Bool) -> Bool { requested && attach() }
 }
+
+/// Why a still capture produced no photo. A storage failure gets its own alert.
+enum PhotoCaptureFailure: Error, Equatable, Sendable { case notReady, storage }
+
+/// Writes the encoded still. A nil render means there was no usable frame.
+enum PhotoFile {
+    static func write<Image>(_ rendered: (image: Image, data: Data)?, to url: URL) -> Result<Image, PhotoCaptureFailure> {
+        guard let rendered else { return .failure(.notReady) }
+        do {
+            try rendered.data.write(to: url, options: .atomic)
+        } catch {
+            return .failure(.storage)
+        }
+        return .success(rendered.image)
+    }
+}

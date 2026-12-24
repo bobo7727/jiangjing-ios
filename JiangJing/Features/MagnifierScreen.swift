@@ -331,6 +331,7 @@ private struct RecordingClock: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(L10n.actionRecord)
             .accessibilityValue(elapsed)
+            .accessibilityAddTraits(.updatesFrequently)
         }
     }
 }
