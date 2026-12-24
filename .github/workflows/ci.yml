@@ -1,0 +1,75 @@
+# Unsigned simulator build and tests, the GitHub Actions form of the
+# ios-simulator workflow in codemagic.yaml. No secrets, no signing, no upload,
+# no artifacts. Pull requests from forks run it with a read-only token.
+name: iOS build and tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # -eo pipefail, so a piped command cannot hide a failure
+
+jobs:
+  simulator:
+    name: Simulator build and tests
+    runs-on: macos-26 # standard runner, free for a public repository
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned XcodeGen and generate the project
+        run: |
+          git log -1 --format="Build commit: %H %s"
+          xcodebuild -version
+          swift --version
+          source scripts/install-xcodegen.sh
+          "$XCODEGEN_BIN" generate
+          test -f JiangJing.xcodeproj/xcshareddata/xcschemes/JiangJing.xcscheme
+      - name: Script and Swift package tests
+        run: |
+          python3 scripts/check-repository.py
+          python3 scripts/check-i18n.py
+          python3 scripts/check-store.py
+          python3 -m unittest discover -s Tests -p 'test_*.py' -v
+          swift test -Xswiftc -strict-concurrency=complete
+      - name: Simulator tests
+        run: |
+          SIMULATOR_ID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          choices = [d["udid"] for runtime, entries in devices.items() if "iOS" in runtime
+                     for d in entries if d.get("isAvailable") and "iPhone" in d["name"]]
+          assert choices, "No available iPhone Simulator runtime"
+          print(choices[0])')
+          xcodebuild test -project JiangJing.xcodeproj -scheme JiangJing \
+            -destination "id=$SIMULATOR_ID" -derivedDataPath build/TestDerivedData \
+            CODE_SIGNING_ALLOWED=NO SWIFT_STRICT_CONCURRENCY=complete
+      - name: Unsigned Debug simulator app
+        run: |
+          xcodebuild -project JiangJing.xcodeproj -scheme JiangJing \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            SWIFT_STRICT_CONCURRENCY=complete build
+          python3 scripts/verify-app.py build/DerivedData/Build/Products/Debug-iphonesimulator/JiangJing.app
+      - name: Unsigned Release device app
+        run: |
+          xcodebuild -project JiangJing.xcodeproj -scheme JiangJing \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ReleaseDerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            SWIFT_STRICT_CONCURRENCY=complete build
+          python3 scripts/verify-app.py build/ReleaseDerivedData/Build/Products/Release-iphoneos/JiangJing.app
