@@ -97,12 +97,12 @@ struct FreezeOverlay: View {
                 .buttonStyle(CraftButtonStyle())
                 .accessibilityLabel(L10n.a11yShare)
                 if store.showsProOffer {
-                    ProOfferCard(title: L10n.labelAdd, systemImage: "textformat",
+                    ProOfferCard(title: L10n.labelAdd, systemImage: "tag",
                                  detail: L10n.proCardFreeze, priced: L10n.proCardFreezePrice,
                                  plain: L10n.proCardFreezeNoPrice, action: onLabel)
                 } else {
                     Button(action: onLabel) {
-                        Label(L10n.labelAdd, systemImage: "textformat")
+                        Label(L10n.labelAdd, systemImage: "tag")
                     }
                     .buttonStyle(CraftButtonStyle(prominent: false))
                 }

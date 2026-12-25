@@ -25,6 +25,8 @@ MARKER = b'screenshotPicture'
 CAMERA = ['1-camera-full', '2-camera-short', '3-camera-purchased']
 PURCHASE = ['7-purchase']
 PAGES = CAMERA + ['4-frozen-photo', '5-label-editor', '6-support'] + PURCHASE
+# Is the top row still readable in Chinese on the narrowest iPhone, also with a longer price?
+NARROW = ['1-camera-full', '4-frozen-photo', '8-camera-long-price']
 
 # First installed choice wins.
 DEVICES = {
@@ -37,6 +39,8 @@ DEVICES = {
 PASSES = [
     ('iphone-small', 'en', 'US', False, PAGES),
     ('iphone-small', 'en', 'US', True, CAMERA + PURCHASE),
+    ('iphone-small', 'zh-Hans', 'CN', False, NARROW),
+    ('iphone-small', 'zh-Hant', 'TW', False, NARROW),
     ('iphone', 'en', 'US', False, PAGES),
     ('iphone', 'zh-Hans', 'CN', False, PAGES),
     ('ipad', 'en', 'US', False, PAGES),

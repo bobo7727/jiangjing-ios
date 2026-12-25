@@ -131,6 +131,7 @@ struct ProHeaderButton: View {
         Text(text)
             .font(.headline.weight(.bold))
             .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .padding(.horizontal, 12)
     }
 

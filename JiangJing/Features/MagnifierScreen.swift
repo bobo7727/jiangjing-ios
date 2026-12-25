@@ -32,10 +32,13 @@ struct MagnifierScreen: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            HStack(spacing: 8) {
+            // Top-aligned: at large text sizes the icons grow, and Pro must not sink onto the sound button.
+            HStack(alignment: .top, spacing: 8) {
                 headerButtons
+                    .measured("header")
                 if showsProEntry {
                     ProHeaderButton(compact: proEntrySeen) { showPro = true }
+                        .measured("pro")
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
@@ -163,24 +166,16 @@ struct MagnifierScreen: View {
 
             #if DEBUG
             if let picture = model.screenshotPicture {
-                Image(uiImage: picture)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-                    .ignoresSafeArea()
+                FullScreenImage(image: picture)
                     .allowsHitTesting(false)
             }
             #endif
 
             if let photo = model.frozenPhoto {
-                Image(uiImage: photo.image)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-                    .ignoresSafeArea()
+                FullScreenImage(image: photo.image)
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel(L10n.freezeHint)
+                    .accessibilityAddTraits(.isImage)
             }
 
             LinearGradient(
@@ -226,6 +221,7 @@ struct MagnifierScreen: View {
                     captureControls.fixedSize(horizontal: false, vertical: true)
                     ScrollView { captureControls }
                 }
+                .measured("controls")
             }
             .padding(.horizontal, 20)
             .padding(.top, 64)
@@ -274,6 +270,7 @@ struct MagnifierScreen: View {
                         .monospacedDigit()
                         .accessibilityLabel(L10n.a11yZoom)
                         .accessibilityValue(ZoomScale.format(model.zoomFactor))
+                        .measured("zoom")
                     if model.usesCloseUpCamera {
                         Text(L10n.badgeCloseUp)
                             .font(.system(.caption, design: .rounded).weight(.bold))
@@ -285,6 +282,7 @@ struct MagnifierScreen: View {
                 }
                 Spacer()
                 audioButton
+                    .measured("sound")
             }
             if model.isRecording, let started = model.recordingStartedAt {
                 RecordingClock(startedAt: started)
@@ -353,7 +351,45 @@ extension MagnifierScreen {
         _model = StateObject(wrappedValue: screenshotModel)
     }
 }
+
+/// Where the camera controls ended up on screen, for the layout test.
+struct ControlFrames: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
 #endif
+
+private extension View {
+    /// Reports the frame to `ControlFrames` in DEBUG; does nothing in a release build.
+    @ViewBuilder func measured(_ name: String) -> some View {
+        #if DEBUG
+        background(GeometryReader { proxy in
+            Color.clear.preference(key: ControlFrames.self, value: [name: proxy.frame(in: .global)])
+        })
+        #else
+        self
+        #endif
+    }
+}
+
+/// Fills the whole screen without taking part in layout. An image that is itself scaled to fill reports its
+/// full-screen height, which stretches the stage past the safe area and pushes the top row into the status bar.
+private struct FullScreenImage: View {
+    let image: UIImage
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            }
+            .clipped()
+            .ignoresSafeArea()
+    }
+}
 
 private struct RecordingClock: View {
     let startedAt: Date

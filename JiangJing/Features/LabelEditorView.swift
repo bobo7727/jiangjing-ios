@@ -52,7 +52,7 @@ struct LabelEditorView: View {
                         .disabled(exporting || store.busy)
                     }
                     if store.showsProOffer {
-                        ProOfferCard(title: L10n.supportProTitle, systemImage: "textformat",
+                        ProOfferCard(title: L10n.supportProTitle, systemImage: "tag",
                                      detail: L10n.proCardEditor, priced: L10n.proPriceOnce,
                                      plain: L10n.proPriceNone) {
                             exportAfterUnlock = false

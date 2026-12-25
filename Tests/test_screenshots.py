@@ -67,8 +67,10 @@ class ScreenshotScriptTests(unittest.TestCase):
         for name in ('iphone-small-en', 'iphone-en', 'ipad-en', 'iphone-zh-Hans'):
             self.assertEqual(plan[name], shots.PAGES)
         self.assertEqual(plan['iphone-small-en-large-text'], shots.CAMERA + shots.PURCHASE)
+        for name in ('iphone-small-zh-Hans', 'iphone-small-zh-Hant'):
+            self.assertEqual(plan[name], shots.NARROW)
         test = (ROOT / 'JiangJingTests/ScreenshotTests.swift').read_text(encoding='utf-8')
-        for page in shots.PAGES:
+        for page in shots.PAGES + shots.NARROW:
             self.assertIn(f'"{page}"', test)
 
     def run_with_fake_tools(self, **extra):
@@ -120,7 +122,7 @@ class ScreenshotSafetyTests(unittest.TestCase):
             text = source.read_text(encoding='utf-8')
             found += self.MARKER in text
             release = re.sub(r'^[ \t]*#if DEBUG\n.*?^[ \t]*#endif', '', text, flags=re.M | re.S)
-            self.assertNotRegex(release, r'(?i)screenshot', source.name)
+            self.assertNotRegex(release, r'(?i)screenshot|ControlFrames\.self', source.name)
         self.assertGreater(found, 0)
         for script in ('verify-app.py', 'capture_screenshots.py'):
             self.assertIn(f"b'{self.MARKER}'", (ROOT / 'scripts' / script).read_text(encoding='utf-8'))

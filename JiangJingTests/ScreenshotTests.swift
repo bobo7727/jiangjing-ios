@@ -3,8 +3,9 @@ import UIKit
 import XCTest
 @testable import JiangJing
 
-/// Puts the real screens on a Simulator so `scripts/capture_screenshots.py` can photograph them.
-/// Skipped everywhere else: it runs only when that script has left a `pages.json` for this Simulator.
+/// Puts the real screens on a Simulator: `testShowPages` so `scripts/capture_screenshots.py` can photograph them
+/// (skipped unless that script has left a `pages.json` for this Simulator), and
+/// `testCameraControlsAreVisibleAndApart`, which runs everywhere, to measure where the camera controls are.
 ///
 /// Test data: a drawn picture instead of the camera, purchase states from `MockStoreBackend`, and prices from
 /// the repository's StoreKit configuration. The views themselves are the shipping ones.
@@ -24,10 +25,42 @@ final class ScreenshotTests: XCTestCase {
         let products: [Item]
     }
 
+    private final class Measured: @unchecked Sendable { var frames: [String: CGRect] = [:] }
+
     private let bundle = "com.jiangjing.magnifier"
     private let seenKey = "pro.entry.seen"
+    private let fullEntry = "1-camera-full"
     private var repo: URL {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    func testCameraControlsAreVisibleAndApart() async throws {
+        let scene = try foregroundScene()
+        let screen = screenSize(of: scene)
+        let picture = Self.benchPicture(size: screen)
+        let media = try makeMedia()
+        let photo = try await makePhoto(picture, in: media)
+        UserDefaults.standard.set(false, forKey: seenKey)
+        defer { UserDefaults.standard.removeObject(forKey: seenKey) }
+
+        // The device itself, then the narrowest screens: iPhone SE and iPhone SE with Display Zoom.
+        let sizes = [screen] + [CGSize(width: 375, height: 667), CGSize(width: 320, height: 568)]
+            .filter { $0.width < screen.width || $0.height < screen.height }
+            .filter { $0.width <= screen.width && $0.height <= screen.height }
+        for size in sizes {
+            for price in ["$2.99", "US$2.99", "¥1,234", "NT$1,234.00", "IDR 49.000,00", nil] {
+                let store = await makeStore(owned: false, products: price.map { [Self.pro(price: $0)] } ?? [])
+                let camera = CameraController(library: media, screenshotPicture: picture)
+                try await checkLayout(camera, store, scene, size, offersPro: true, "price \(price ?? "missing")")
+            }
+            let store = await makeStore(owned: false, products: [Self.pro(price: "$2.99")])
+            let frozen = CameraController(library: media, screenshotPicture: picture)
+            frozen.frozenPhoto = photo
+            try await checkLayout(frozen, store, scene, size, offersPro: false, "frozen photo")
+        }
+        let store = await makeStore(owned: false, products: [Self.pro(price: "$2.99")])
+        let camera = CameraController(library: media, screenshotPicture: picture)
+        try await checkLayout(camera, store, scene, screen, text: .accessibility5, offersPro: true, "largest text")
     }
 
     func testShowPages() async throws {
@@ -40,26 +73,29 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(Bundle.main.preferredLocalizations.first, request.language)
         XCTAssertEqual(UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory, request.largeText)
 
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let size = scene.windows.first?.bounds.size ?? scene.screen.bounds.size
-        let picture = Self.benchPicture(size: size)
+        let scene = try foregroundScene()
+        let picture = Self.benchPicture(size: screenSize(of: scene))
         let media = try makeMedia()
         let photo = try await makePhoto(picture, in: media)
-        let free = try await makeStore(owned: false)
-        let owned = try await makeStore(owned: true)
+        let products = try configuredProducts()
+        let free = await makeStore(owned: false, products: products)
+        let owned = await makeStore(owned: true, products: products)
+        let yen = await makeStore(owned: false, products: [Self.pro(price: "¥1,234")])
         XCTAssertTrue(free.showsProOffer)
         XCTAssertFalse(owned.showsProOffer)
         XCTAssertNotNil(free.proProduct, "the purchase page must show a price")
         LabelPreferences.save(LabelStyle(name: "Ana Studio", showDate: true, position: .bottomLeft))
 
         for page in request.pages {
-            UserDefaults.standard.set(page != "1-camera-full", forKey: seenKey)
+            UserDefaults.standard.set(![fullEntry, "8-camera-long-price"].contains(page), forKey: seenKey)
             let camera = CameraController(library: media, screenshotPicture: picture)
             var store = free
             var sheet: AnyView?
             switch page {
-            case "1-camera-full", "2-camera-short":
+            case fullEntry, "2-camera-short":
                 break
+            case "8-camera-long-price":
+                store = yen
             case "3-camera-purchased":
                 store = owned
             case "4-frozen-photo":
@@ -76,14 +112,14 @@ final class ScreenshotTests: XCTestCase {
                 continue
             }
 
-            let window = UIWindow(windowScene: scene)
-            window.windowLevel = .alert + 1
-            window.overrideUserInterfaceStyle = .dark
-            let root = host(MagnifierScreen(screenshotModel: camera), store)
-            window.rootViewController = root
-            window.makeKeyAndVisible()
+            let measured = Measured()
+            let root = hostCamera(camera, store, measured)
+            let window = show(root, in: scene)
             if let sheet { root.present(host(sheet, store), animated: false) }
             try await pause(2)
+            if sheet == nil {
+                assertLayout(measured.frames, in: root, offersPro: store.showsProOffer && camera.frozenPhoto == nil, page)
+            }
             try await photograph(page, in: exchange)
             if let view = root.presentedViewController?.view {
                 try await photographRest(of: page, in: view, exchange: exchange)
@@ -91,11 +127,84 @@ final class ScreenshotTests: XCTestCase {
                 XCTAssertNil(sheet, "\(page) was not presented")
             }
             root.presentedViewController?.dismiss(animated: false)
-            window.isHidden = true
-            window.rootViewController = nil
+            hide(window)
         }
         UserDefaults.standard.removeObject(forKey: seenKey)
         LabelPreferences.save(LabelStyle())
+    }
+
+    // MARK: - Layout
+
+    private func checkLayout(_ camera: CameraController, _ store: StoreManager, _ scene: UIWindowScene, _ size: CGSize,
+                             text: DynamicTypeSize? = nil, offersPro: Bool, _ what: String) async throws {
+        let measured = Measured()
+        let root = hostCamera(camera, store, measured, text: text)
+        let window = show(root, in: scene, size: size)
+        defer { hide(window) }
+        // Wait until the controls are laid out and have stopped moving.
+        var last: [String: CGRect] = [:]
+        for _ in 0..<25 {
+            try await pause(0.2)
+            if measured.frames["controls"] != nil, measured.frames == last { break }
+            last = measured.frames
+        }
+        assertLayout(measured.frames, in: root, offersPro: offersPro, "\(what), \(Int(size.width))x\(Int(size.height))")
+    }
+
+    /// Nothing under the status bar, Dynamic Island or home indicator, and Pro on top of no other control.
+    private func assertLayout(_ frames: [String: CGRect], in root: UIViewController, offersPro: Bool, _ what: String) {
+        let safe = root.view.bounds.inset(by: root.view.safeAreaInsets)
+        for name in ["header", "zoom", "sound", "controls"] + (offersPro ? ["pro"] : []) {
+            guard let frame = frames[name] else {
+                XCTFail("\(what): \(name) is not on screen")
+                continue
+            }
+            XCTAssertGreaterThanOrEqual(frame.minY, safe.minY - 0.5, "\(what): \(name) is above the safe area")
+            XCTAssertLessThanOrEqual(frame.maxY, safe.maxY + 0.5, "\(what): \(name) is below the safe area")
+            XCTAssertGreaterThanOrEqual(frame.minX, safe.minX - 0.5, "\(what): \(name) is cut off")
+            XCTAssertLessThanOrEqual(frame.maxX, safe.maxX + 0.5, "\(what): \(name) is cut off")
+        }
+        guard let pro = frames["pro"] else { return }
+        XCTAssertTrue(offersPro, "\(what): Pro must not be offered here")
+        XCTAssertGreaterThanOrEqual(min(pro.width, pro.height), 44, "\(what): Pro is too small to tap")
+        for name in ["header", "zoom", "sound"] {
+            if let other = frames[name] {
+                XCTAssertFalse(pro.intersects(other), "\(what): Pro \(pro) covers \(name) \(other)")
+            }
+        }
+    }
+
+    // MARK: - Windows
+
+    private func foregroundScene() throws -> UIWindowScene {
+        try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    }
+
+    private func screenSize(of scene: UIWindowScene) -> CGSize {
+        scene.windows.first?.bounds.size ?? scene.screen.bounds.size
+    }
+
+    private func show(_ root: UIViewController, in scene: UIWindowScene, size: CGSize? = nil) -> UIWindow {
+        let window = UIWindow(windowScene: scene)
+        if let size { window.frame = CGRect(origin: .zero, size: size) }
+        window.windowLevel = .alert + 1
+        window.overrideUserInterfaceStyle = .dark
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        return window
+    }
+
+    private func hide(_ window: UIWindow) {
+        window.isHidden = true
+        window.rootViewController = nil
+    }
+
+    private func hostCamera(_ camera: CameraController, _ store: StoreManager, _ measured: Measured,
+                            text: DynamicTypeSize? = nil) -> UIViewController {
+        let screen = MagnifierScreen(screenshotModel: camera)
+            .onPreferenceChange(ControlFrames.self) { measured.frames = $0 }
+        if let text { return host(screen.dynamicTypeSize(text), store) }
+        return host(screen, store)
     }
 
     // MARK: - Photographing
@@ -151,17 +260,25 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Test data
 
-    private func makeStore(owned: Bool) async throws -> StoreManager {
+    private static func pro(price: String) -> ProductInfo {
+        ProductInfo(id: StoreCatalog.proID, displayName: "", description: "", displayPrice: price)
+    }
+
+    private func configuredProducts() throws -> [ProductInfo] {
         let file = repo.appendingPathComponent("StoreKitConfig/JiangJing.storekit")
         let config = try JSONDecoder().decode(StoreKitConfig.self, from: Data(contentsOf: file))
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
         formatter.currencyCode = "USD"
-        let backend = MockStoreBackend()
-        backend.set(products: try config.products.map { item in
+        return try config.products.map { item in
             let price = try XCTUnwrap(formatter.string(from: NSDecimalNumber(string: item.displayPrice)))
             return ProductInfo(id: item.productID, displayName: "", description: "", displayPrice: price)
-        })
+        }
+    }
+
+    private func makeStore(owned: Bool, products: [ProductInfo]) async -> StoreManager {
+        let backend = MockStoreBackend()
+        backend.set(products: products)
         backend.set(entitlements: .completed(owned
             ? [Entitlement(productID: StoreCatalog.proID, bundleID: bundle, isVerified: true, isRevoked: false)]
             : []))
