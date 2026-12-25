@@ -167,7 +167,7 @@ def problems():
         add('the tip button must stay secondary to Pro')
 
     # g) UserDefaults use requires the required-reason declaration (CA92.1: app-only preferences).
-    uses_defaults = any('UserDefaults' in p.read_text(encoding='utf-8') for p in APP.rglob('*.swift'))
+    uses_defaults = any(re.search(r'UserDefaults|@AppStorage', p.read_text(encoding='utf-8')) for p in APP.rglob('*.swift'))
     manifest = plistlib.loads((APP / 'PrivacyInfo.xcprivacy').read_bytes())
     declared = {entry.get('NSPrivacyAccessedAPIType'): entry.get('NSPrivacyAccessedAPITypeReasons')
                 for entry in manifest.get('NSPrivacyAccessedAPITypes', [])}

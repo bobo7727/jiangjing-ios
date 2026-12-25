@@ -54,6 +54,9 @@ enum StoreRules {
 
 /// When and how the Pro offer is shown. Display only: it never decides who owns Pro.
 enum ProOffer {
+    /// UserDefaults key: the Pro page has been opened once, from anywhere, so the camera entry stays short.
+    static let seenKey = "pro.entry.seen"
+
     /// Only a confirmed "not owned" may see an offer. While the status is being checked nothing is promoted.
     static func isVisible(_ status: ProStatus) -> Bool { status == .locked }
 

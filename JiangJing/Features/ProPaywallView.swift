@@ -6,6 +6,8 @@ import SwiftUI
 struct ProPurchaseSection: View {
     @EnvironmentObject private var store: StoreManager
     var showsNotice = true
+    /// Called when the user taps buy or restore, before it starts.
+    var onAction: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -21,7 +23,8 @@ struct ProPurchaseSection: View {
                 purchaseButton
                 restoreButton
             }
-            if showsNotice, let notice = store.notice, !notice.text.isEmpty {
+            // `.proUnlocked` says the same as the unlocked state above.
+            if showsNotice, let notice = store.notice, notice != .proUnlocked, !notice.text.isEmpty {
                 Text(notice.text)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(CraftColor.amber)
@@ -48,6 +51,7 @@ struct ProPurchaseSection: View {
         case .ready:
             if let pro = store.proProduct {
                 Button {
+                    onAction()
                     Task { await store.buyPro() }
                 } label: {
                     Text(String(format: L10n.proUnlock, pro.displayPrice))
@@ -63,9 +67,12 @@ struct ProPurchaseSection: View {
     }
 
     private var restoreButton: some View {
-        Button(L10n.proRestore) { Task { await store.restore() } }
-            .buttonStyle(CraftButtonStyle(prominent: false))
-            .disabled(store.busy)
+        Button(L10n.proRestore) {
+            onAction()
+            Task { await store.restore() }
+        }
+        .buttonStyle(CraftButtonStyle(prominent: false))
+        .disabled(store.busy)
     }
 }
 
@@ -74,7 +81,7 @@ struct ProPurchaseSection: View {
 @MainActor
 struct ProHeaderButton: View {
     @EnvironmentObject private var store: StoreManager
-    /// After the user has seen and closed the Pro page, only the short form stays.
+    /// After the user has seen the Pro page, only the short form stays.
     let compact: Bool
     let action: () -> Void
 
@@ -89,7 +96,7 @@ struct ProHeaderButton: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            // The row is 64 pt high; larger sizes would cover the zoom readout. The Pro page itself scales fully.
+            // Part of the row above the live view: larger sizes would cover too much of it. The Pro page scales fully.
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityLabel([L10n.supportProTitle, L10n.proEntryTitle, priceSentence].joined(separator: ". "))
             .accessibilityShowsLargeContentViewer {
@@ -213,6 +220,7 @@ extension StoreManager {
 struct ProPaywallView: View {
     @EnvironmentObject private var store: StoreManager
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(ProOffer.seenKey) private var proEntrySeen = false
     var onUnlocked: () -> Void
 
     var body: some View {
@@ -231,7 +239,10 @@ struct ProPaywallView: View {
             }
             .toolbar { Button(L10n.actionClose) { dismiss() } }
         }
-        .onAppear { store.notice = nil }
+        .onAppear {
+            store.notice = nil
+            proEntrySeen = true
+        }
         .onChange(of: store.proStatus) { status in
             if status == .unlocked { onUnlocked() }
         }

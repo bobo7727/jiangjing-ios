@@ -20,6 +20,10 @@ extension StoreManager.Notice {
 struct SupportView: View {
     @EnvironmentObject private var store: StoreManager
     @Environment(\.dismiss) private var dismiss
+    /// The last thing tapped was the tip, so its outcome belongs beside the tip button and not in the Pro card.
+    @State private var tipTapped = false
+
+    private var noticeIsForTip: Bool { tipTapped || store.notice == .tipThanks }
 
     var body: some View {
         NavigationStack {
@@ -29,7 +33,7 @@ struct SupportView: View {
                     Divider()
                     Text(L10n.supportBody)
                     tipSection
-                    if let notice = store.notice, !notice.text.isEmpty {
+                    if noticeIsForTip, let notice = store.notice, !notice.text.isEmpty {
                         Text(notice.text)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(CraftColor.amber)
@@ -50,11 +54,16 @@ struct SupportView: View {
         }
     }
 
+    private func noticeStarts(forTip: Bool) {
+        store.notice = nil
+        tipTapped = forTip
+    }
+
     private var proSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.supportProTitle).font(.system(.title3, design: .rounded).weight(.bold))
             if store.showsProOffer { Text(L10n.supportProBody) }
-            ProPurchaseSection(showsNotice: false)
+            ProPurchaseSection(showsNotice: !noticeIsForTip) { noticeStarts(forTip: false) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
@@ -78,6 +87,7 @@ struct SupportView: View {
         case .ready:
             if let tip = store.tipProduct {
                 Button {
+                    noticeStarts(forTip: true)
                     Task { await store.buyTip() }
                 } label: {
                     Text(String(format: L10n.supportTipButton, tip.displayPrice))

@@ -11,8 +11,8 @@ struct MagnifierScreen: View {
     @State private var showPrivacy = false
     @State private var showSupport = false
     @State private var showPro = false
-    /// The Pro page was opened and closed once: keep only the short entry from then on.
-    @AppStorage("pro.entry.seen") private var proEntrySeen = false
+    @AppStorage(ProOffer.seenKey) private var proEntrySeen = false
+    @State private var headerHeight: CGFloat = 0
     @State private var labelPhoto: FrozenPhoto?
     @State private var pendingShareID: UUID?
 
@@ -42,9 +42,14 @@ struct MagnifierScreen: View {
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
+            .background(GeometryReader { proxy in
+                Color.clear
+                    .onAppear { headerHeight = proxy.size.height }
+                    .onChange(of: proxy.size.height) { headerHeight = $0 }
+            })
             .padding(.horizontal, 20)
         }
-        .sheet(isPresented: $showPro, onDismiss: { proEntrySeen = true }) {
+        .sheet(isPresented: $showPro) {
             ProPaywallView { showPro = false }
         }
         .sheet(isPresented: $showLibrary) { MediaLibraryView(library: model.media) }
@@ -224,7 +229,8 @@ struct MagnifierScreen: View {
                 .measured("controls")
             }
             .padding(.horizontal, 20)
-            .padding(.top, 64)
+            // Below the header row, which grows with the text size.
+            .padding(.top, max(64, headerHeight + 8))
             .padding(.bottom, 8)
 
             if !model.isReady && !model.isRecording {

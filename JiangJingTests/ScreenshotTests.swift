@@ -28,7 +28,7 @@ final class ScreenshotTests: XCTestCase {
     private final class Measured: @unchecked Sendable { var frames: [String: CGRect] = [:] }
 
     private let bundle = "com.jiangjing.magnifier"
-    private let seenKey = "pro.entry.seen"
+    private let seenKey = ProOffer.seenKey
     private let fullEntry = "1-camera-full"
     private var repo: URL {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -57,6 +57,8 @@ final class ScreenshotTests: XCTestCase {
             let frozen = CameraController(library: media, screenshotPicture: picture)
             frozen.frozenPhoto = photo
             try await checkLayout(frozen, store, scene, size, offersPro: false, "frozen photo")
+            let large = CameraController(library: media, screenshotPicture: picture)
+            try await checkLayout(large, store, scene, size, text: .xxLarge, offersPro: true, "larger text")
         }
         let store = await makeStore(owned: false, products: [Self.pro(price: "$2.99")])
         let camera = CameraController(library: media, screenshotPicture: picture)
@@ -163,6 +165,9 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertLessThanOrEqual(frame.maxY, safe.maxY + 0.5, "\(what): \(name) is below the safe area")
             XCTAssertGreaterThanOrEqual(frame.minX, safe.minX - 0.5, "\(what): \(name) is cut off")
             XCTAssertLessThanOrEqual(frame.maxX, safe.maxX + 0.5, "\(what): \(name) is cut off")
+        }
+        if let header = frames["header"], let zoom = frames["zoom"] {
+            XCTAssertFalse(header.intersects(zoom), "\(what): the icons \(header) cover the zoom reading \(zoom)")
         }
         guard let pro = frames["pro"] else { return }
         XCTAssertTrue(offersPro, "\(what): Pro must not be offered here")
