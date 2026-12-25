@@ -98,6 +98,24 @@ final class CameraController: NSObject, ObservableObject {
             self?.objectWillChange.send()
         }
     }
+
+    #if DEBUG
+    /// UI screenshots only: the Simulator has no camera, so a drawn picture stands in for the live view.
+    /// `scripts/verify-app.py` rejects a device build that contains this property.
+    @MainActor private(set) var screenshotPicture: UIImage?
+
+    @MainActor convenience init(library: MediaLibraryModel, screenshotPicture: UIImage) {
+        self.init(library: library)
+        self.screenshotPicture = screenshotPicture
+        authorization = .authorized
+        maxZoom = MagnifierConfig.zoomCap
+        zoomFactor = 4
+        torchAvailable = true
+        let token = capture.resume()
+        _ = capture.firstFrame(for: token)
+    }
+    #endif
+
     private var videoDevice: AVCaptureDevice?
     private var audioInput: AVCaptureDeviceInput?
     private var zoomObservation: NSKeyValueObservation?
@@ -124,6 +142,9 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     @MainActor func onForeground() {
+        #if DEBUG
+        if screenshotPicture != nil { return } // Never touch the real camera state.
+        #endif
         interactive = true
         authorization = AVCaptureDevice.authorizationStatus(for: .video)
         Task { await media.resumePending() }

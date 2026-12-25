@@ -161,6 +161,18 @@ struct MagnifierScreen: View {
             )
             .ignoresSafeArea()
 
+            #if DEBUG
+            if let picture = model.screenshotPicture {
+                Image(uiImage: picture)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+            #endif
+
             if let photo = model.frozenPhoto {
                 Image(uiImage: photo.image)
                     .resizable()
@@ -333,6 +345,15 @@ struct MagnifierScreen: View {
         }
     }
 }
+
+#if DEBUG
+extension MagnifierScreen {
+    /// UI screenshots only: shows the real screen for a prepared model.
+    init(screenshotModel: CameraController) {
+        _model = StateObject(wrappedValue: screenshotModel)
+    }
+}
+#endif
 
 private struct RecordingClock: View {
     let startedAt: Date

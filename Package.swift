@@ -16,6 +16,6 @@ let package = Package(
                      "Store/StoreCatalog.swift", "Store/StoreState.swift", "Store/LabelLayout.swift", "Store/LabelPreferences.swift"]),
         .testTarget(name: "RegressionTests", dependencies: ["CaptureCore"], path: "Tests/RegressionTests"),
         .testTarget(name: "CameraLifecycleTests", dependencies: ["CaptureCore"], path: "JiangJingTests",
-                    exclude: ["MediaLibraryModelTests.swift", "StoreManagerTests.swift", "MockStoreBackend.swift", "LabelExporterTests.swift"], sources: ["CameraLifecycleTests.swift"])
+                    exclude: ["MediaLibraryModelTests.swift", "StoreManagerTests.swift", "MockStoreBackend.swift", "LabelExporterTests.swift", "ScreenshotTests.swift"], sources: ["CameraLifecycleTests.swift"])
     ]
 )
