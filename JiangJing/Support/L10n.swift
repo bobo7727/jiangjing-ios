@@ -106,6 +106,16 @@ enum L10n {
     static var proNotNow: String { String(localized: "pro.notNow") }
     static var proStillFree: String { String(localized: "pro.stillFree") }
     static var proUnlocked: String { String(localized: "pro.unlocked") }
+    static var proEntryTitle: String { String(localized: "pro.entry.title") }
+    static var proEntryPrice: String { String(localized: "pro.entry.price") }
+    static var proEntryNoPrice: String { String(localized: "pro.entry.noPrice") }
+    static var proPriceOnce: String { String(localized: "pro.price.once") }
+    static var proPriceNone: String { String(localized: "pro.price.none") }
+    static var proCardFreeze: String { String(localized: "pro.card.freeze") }
+    static var proCardFreezePrice: String { String(localized: "pro.card.freezePrice") }
+    static var proCardFreezeNoPrice: String { String(localized: "pro.card.freezeNoPrice") }
+    static var proCardEditor: String { String(localized: "pro.card.editor") }
+    static var proHowTo: String { String(localized: "pro.howTo") }
     static var supportProTitle: String { String(localized: "support.proTitle") }
     static var supportProBody: String { String(localized: "support.proBody") }
     static var storeNoticeRestoreNone: String { String(localized: "store.notice.restoreNone") }

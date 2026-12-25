@@ -17,6 +17,12 @@ class StoreGuardTests(unittest.TestCase):
         self.assertTrue(check_store.PURCHASE_WORDS.search('import StoreKit'))
         self.assertFalse(check_store.PURCHASE_WORDS.search('Photos saved; use the zoom slider'))
 
+    def test_hard_coded_price_detector(self):
+        for text in ('$2.99', 'US$ 2.99', '¥18', 'only 2.99'):
+            self.assertTrue(check_store.HARD_CODED_PRICE.search(text), text)
+        for text in ('Pro · %@ once', 'Double-tap for 1×', 'About 15x'):
+            self.assertFalse(check_store.HARD_CODED_PRICE.search(text), text)
+
     def test_function_body_extracts_balanced_braces(self):
         text = 'func a() { if x { y() } }\nfunc b() { z() }'
         self.assertEqual(check_store.function_body(text, 'func a()'), '{ if x { y() } }')

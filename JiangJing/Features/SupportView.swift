@@ -15,7 +15,7 @@ extension StoreManager.Notice {
     }
 }
 
-/// Voluntary tip. A tip never unlocks anything and never touches Pro state.
+/// Pro first, then the voluntary tip as the quieter choice. A tip never unlocks anything and never touches Pro state.
 @MainActor
 struct SupportView: View {
     @EnvironmentObject private var store: StoreManager
@@ -53,9 +53,12 @@ struct SupportView: View {
     private var proSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.supportProTitle).font(.system(.title3, design: .rounded).weight(.bold))
-            Text(L10n.supportProBody)
+            if store.showsProOffer { Text(L10n.supportProBody) }
             ProPurchaseSection(showsNotice: false)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .modifier(ProCardBackground())
     }
 
     @ViewBuilder
@@ -79,7 +82,7 @@ struct SupportView: View {
                 } label: {
                     Text(String(format: L10n.supportTipButton, tip.displayPrice))
                 }
-                .buttonStyle(CraftButtonStyle())
+                .buttonStyle(CraftButtonStyle(prominent: false))
                 .disabled(store.busy)
             } else {
                 VStack(alignment: .leading, spacing: 12) {

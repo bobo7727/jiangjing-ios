@@ -2,7 +2,7 @@ import Combine
 import Foundation
 
 /// Owns purchase state for the whole app. It is the only place that talks to `StoreBackend`.
-/// Free features never read it; only the Support page and the label-stamp export do.
+/// Free features never read it; only the Support page, the Pro entries and the label-stamp export do.
 @MainActor
 final class StoreManager: ObservableObject {
     enum LoadState: Equatable { case idle, loading, ready, unavailable }
@@ -40,8 +40,8 @@ final class StoreManager: ObservableObject {
 
     var tipProduct: ProductInfo? { products[StoreCatalog.tipSmallID] }
     var proProduct: ProductInfo? { products[StoreCatalog.proID] }
-    /// Informational only (the small PRO badge). Never blocks anything by itself.
-    var showsProBadge: Bool { proStatus != .unlocked }
+    /// Whether Pro may be promoted right now. Informational only: never blocks anything by itself.
+    var showsProOffer: Bool { ProOffer.isVisible(proStatus) }
 
     /// Starts the single transaction listener and loads state. Safe to call repeatedly.
     func begin() {

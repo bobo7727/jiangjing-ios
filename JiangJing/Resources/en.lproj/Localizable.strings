@@ -90,7 +90,7 @@
 "support.tipButton" = "Tip %@";
 "support.notRestorable" = "Tips are one-time and cannot be restored.";
 "support.loading" = "Loading the store…";
-"a11y.support" = "Support the developer";
+"a11y.support" = "Magnifier Pro, restore purchases, and tips";
 "store.notice.tipThanks" = "Thank you for the support.";
 "store.notice.pending" = "Waiting for approval (Ask to Buy).";
 "store.notice.failed" = "The purchase did not go through. Please try again later.";
@@ -101,11 +101,21 @@
 /* Pro and label stamp */
 "pro.title" = "Send it like a pro";
 "pro.body" = "Add your name or a client label to photos before you send them. One-time purchase, no subscription. Labels are added on your phone.";
-"pro.unlock" = "Unlock Pro — %@";
+"pro.unlock" = "Get Pro for %@";
 "pro.restore" = "Restore Purchases";
 "pro.notNow" = "Not now";
 "pro.stillFree" = "Your existing photos, videos and every current feature stay free.";
 "pro.unlocked" = "Pro is unlocked. Thank you.";
+"pro.entry.title" = "Label your photos";
+"pro.entry.price" = "Pro · %@ once";
+"pro.entry.noPrice" = "Pro · One-time purchase";
+"pro.price.once" = "%@, one-time purchase. Not a subscription.";
+"pro.price.none" = "One-time purchase. Not a subscription.";
+"pro.card.freeze" = "Your name or client on this photo";
+"pro.card.freezePrice" = "Free preview · Pro %@ once";
+"pro.card.freezeNoPrice" = "Free preview · Pro is a one-time purchase";
+"pro.card.editor" = "Save and send photos with your name, your client’s name or the date on them.";
+"pro.howTo" = "How it works: take a photo, then tap Add label. The preview is free.";
 "support.proTitle" = "Magnifier Pro";
 "support.proBody" = "Add your name or a client label to photos. One-time purchase, no subscription. Existing features stay free.";
 "store.notice.restoreNone" = "No earlier purchase was found for this Apple ID.";

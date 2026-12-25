@@ -15,6 +15,8 @@ struct LabelEditorView: View {
     @State private var preview: UIImage?
     @State private var exporting = false
     @State private var showPaywall = false
+    /// True when the paywall interrupted an export; looking at Pro from the card must not start one.
+    @State private var exportAfterUnlock = false
     @State private var message: String?
 
     var body: some View {
@@ -49,6 +51,15 @@ struct LabelEditorView: View {
                         .buttonStyle(CraftButtonStyle(prominent: false))
                         .disabled(exporting || store.busy)
                     }
+                    if store.showsProOffer {
+                        ProOfferCard(title: L10n.supportProTitle, systemImage: "textformat",
+                                     detail: L10n.proCardEditor, priced: L10n.proPriceOnce,
+                                     plain: L10n.proPriceNone) {
+                            exportAfterUnlock = false
+                            showPaywall = true
+                        }
+                        .disabled(exporting)
+                    }
                     Button {
                         Task { await export() }
                     } label: {
@@ -65,7 +76,7 @@ struct LabelEditorView: View {
         .sheet(isPresented: $showPaywall) {
             ProPaywallView {
                 showPaywall = false
-                Task { await export() }
+                if exportAfterUnlock { Task { await export() } }
             }
         }
         .onAppear {
@@ -92,7 +103,9 @@ struct LabelEditorView: View {
         message = nil
         switch result {
         case .exported(let id): onExported(id)
-        case .needsPro: showPaywall = true
+        case .needsPro:
+            exportAfterUnlock = true
+            showPaywall = true
         case .checking: message = L10n.labelCheckFailed
         case .failed: message = L10n.labelFailed
         }

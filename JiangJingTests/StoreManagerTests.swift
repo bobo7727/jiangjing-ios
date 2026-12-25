@@ -81,6 +81,36 @@ final class StoreManagerTests: XCTestCase {
         XCTAssertEqual(store.proStatus, .unlocked, "the late answer still unlocks a purchased customer")
     }
 
+    func testOfferFollowsPurchaseAndRefund() async {
+        let backend = MockStoreBackend()
+        backend.set(purchase: StoreCatalog.proID, .success)
+        let store = makeManager(backend)
+        XCTAssertFalse(store.showsProOffer, "no offer while the status is unknown")
+        await store.refreshEntitlements()
+        XCTAssertTrue(store.showsProOffer)
+        await store.buyPro()
+        XCTAssertFalse(store.showsProOffer, "the offer goes away as soon as Pro is bought")
+        store.begin()
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        backend.push(.entitlement(Entitlement(productID: StoreCatalog.proID, bundleID: bundle, isVerified: true, isRevoked: true)))
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertTrue(store.showsProOffer, "a refund brings the offer back")
+    }
+
+    func testMissingPriceIsRetriedOnlyAfterAFailedLoad() async {
+        let backend = MockStoreBackend()
+        backend.set(products: [tip, proInfo])
+        backend.set(loadFails: true)
+        let store = makeManager(backend)
+        await store.retryMissingPrice()
+        XCTAssertEqual(store.loadState, .idle, "the launch load is not duplicated")
+        await store.loadProducts()
+        XCTAssertNil(store.proProduct)
+        backend.set(loadFails: false)
+        await store.retryMissingPrice()
+        XCTAssertEqual(store.proProduct?.displayPrice, "$2.99")
+    }
+
     func testUnverifiedOnlyResultStaysUnknown() async {
         let backend = MockStoreBackend()
         backend.set(entitlements: .completed([proEntitlement(verified: false)]))
