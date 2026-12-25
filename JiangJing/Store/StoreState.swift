@@ -52,6 +52,26 @@ enum StoreRules {
     }
 }
 
+/// When and how the Pro offer is shown. Display only: it never decides who owns Pro.
+enum ProOffer {
+    /// UserDefaults key: the Pro page has been opened once, from anywhere, so the camera entry stays short.
+    static let seenKey = "pro.entry.seen"
+
+    /// Only a confirmed "not owned" may see an offer. While the status is being checked nothing is promoted.
+    static func isVisible(_ status: ProStatus) -> Bool { status == .locked }
+
+    /// The entry on the camera screen shows only on the idle live view, never while something is being captured.
+    static func isVisibleOnCamera(isReady: Bool, isRecording: Bool, isCapturing: Bool, hasFrozenPhoto: Bool) -> Bool {
+        isReady && !isRecording && !isCapturing && !hasFrozenPhoto
+    }
+
+    /// `priced` has one `%@` for StoreKit's localized price; without a price the text simply leaves it out.
+    static func text(price: String?, priced: String, plain: String) -> String {
+        guard let price, !price.isEmpty else { return plain }
+        return String(format: priced, price)
+    }
+}
+
 /// Tracks `ProStatus`. Only a completed query whose entitlements were all verified can move to `locked`.
 struct ProTracker: Equatable, Sendable {
     private(set) var status: ProStatus = .unknown

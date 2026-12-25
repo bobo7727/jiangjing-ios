@@ -84,6 +84,19 @@ class BuildValidationTests(unittest.TestCase):
         (self.app / 'en.lproj/InfoPlist.strings').unlink()
         self.assertNotEqual(self.verify().returncode, 0)
 
+    def test_screenshot_picture_fails_a_device_build_only(self):
+        (self.app / 'Frameworks').mkdir()
+        (self.app / 'Frameworks/JiangJing.debug.dylib').write_bytes(b'\0_$s9JiangJing17screenshotPicture\0')
+        for platform, passes in ((None, False), ('iphoneos', False), ('iphonesimulator', True)):
+            self.info.pop('DTPlatformName', None)
+            if platform:
+                self.info['DTPlatformName'] = platform
+            self.write_info()
+            result = self.verify()
+            self.assertEqual(result.returncode == 0, passes, platform)
+            if not passes:
+                self.assertIn('JiangJing.debug.dylib', result.stderr)
+
     def test_unconfigured_release_policy_fails_before_modifying_plist(self):
         environment = dict(os.environ)
         environment.pop('PRIVACY_POLICY_URL_EN', None)

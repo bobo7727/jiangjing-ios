@@ -90,7 +90,7 @@
 "support.tipButton" = "打賞 %@";
 "support.notRestorable" = "打賞是一次性的，無法恢復。";
 "support.loading" = "正在載入商店…";
-"a11y.support" = "支持開發者";
+"a11y.support" = "匠鏡 Pro、恢復購買和打賞";
 "store.notice.tipThanks" = "謝謝你的支持。";
 "store.notice.pending" = "等待核准中（家人共享的購買請求）。";
 "store.notice.failed" = "購買沒有完成，請稍後再試。";
@@ -101,11 +101,21 @@
 /* Pro and label stamp */
 "pro.title" = "像專業人士一樣發給客戶";
 "pro.body" = "傳送前為照片加上你的名字或客戶名稱。一次購買，不是訂閱。標籤在本機產生。";
-"pro.unlock" = "解鎖 Pro — %@";
+"pro.unlock" = "購買 Pro：%@";
 "pro.restore" = "恢復購買";
 "pro.notNow" = "以後再說";
 "pro.stillFree" = "現有拍照、錄影和所有既有功能維持免費。";
 "pro.unlocked" = "已解鎖 Pro，謝謝。";
+"pro.entry.title" = "照片加上名字";
+"pro.entry.price" = "Pro · %@ 買斷";
+"pro.entry.noPrice" = "Pro · 一次買斷";
+"pro.price.once" = "%@，一次買斷，不是訂閱。";
+"pro.price.none" = "一次買斷，不是訂閱。";
+"pro.card.freeze" = "為這張照片加上你的名字或客戶名稱";
+"pro.card.freezePrice" = "預覽免費 · Pro %@ 買斷";
+"pro.card.freezeNoPrice" = "預覽免費 · Pro 一次買斷";
+"pro.card.editor" = "儲存並傳送帶有你的名字、客戶名稱或日期的照片。";
+"pro.howTo" = "用法：拍一張照片，再點「加標籤」。預覽免費。";
 "support.proTitle" = "匠鏡 Pro";
 "support.proBody" = "為照片加上你的名字或客戶名稱。一次購買，不是訂閱，既有功能維持免費。";
 "store.notice.restoreNone" = "這個 Apple ID 下找不到先前的購買。";

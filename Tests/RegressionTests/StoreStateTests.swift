@@ -97,6 +97,39 @@ final class StoreStateTests: XCTestCase {
         XCTAssertEqual(tracker.status, .unlocked)
     }
 
+    func testOfferShowsOnlyWhenProIsConfirmedNotOwned() {
+        XCTAssertFalse(ProOffer.isVisible(.unknown), "nothing is promoted while the purchase is being checked")
+        XCTAssertTrue(ProOffer.isVisible(.locked))
+        XCTAssertFalse(ProOffer.isVisible(.unlocked))
+    }
+
+    func testOfferDisappearsAfterPurchaseAndReturnsAfterRefund() {
+        var tracker = ProTracker(bundleID: bundle)
+        tracker.apply(.completed([]))
+        XCTAssertTrue(ProOffer.isVisible(tracker.status))
+        tracker.apply(purchase: .success)
+        XCTAssertFalse(ProOffer.isVisible(tracker.status))
+        tracker.apply(update: pro(revoked: true))
+        XCTAssertTrue(ProOffer.isVisible(tracker.status))
+    }
+
+    func testCameraEntryShowsOnlyOnTheIdleLiveView() {
+        func visible(ready: Bool = true, recording: Bool = false, capturing: Bool = false, frozen: Bool = false) -> Bool {
+            ProOffer.isVisibleOnCamera(isReady: ready, isRecording: recording, isCapturing: capturing, hasFrozenPhoto: frozen)
+        }
+        XCTAssertTrue(visible())
+        XCTAssertFalse(visible(ready: false))
+        XCTAssertFalse(visible(recording: true))
+        XCTAssertFalse(visible(capturing: true))
+        XCTAssertFalse(visible(frozen: true))
+    }
+
+    func testOfferTextUsesTheStorePriceOrLeavesItOut() {
+        XCTAssertEqual(ProOffer.text(price: "US$2.99", priced: "Pro · %@ once", plain: "Pro"), "Pro · US$2.99 once")
+        XCTAssertEqual(ProOffer.text(price: nil, priced: "Pro · %@ once", plain: "Pro"), "Pro")
+        XCTAssertEqual(ProOffer.text(price: "", priced: "Pro · %@ once", plain: "Pro"), "Pro")
+    }
+
     func testLabelTextIsNormalized() {
         XCTAssertEqual(LabelLayout.normalized("  Ana\nStudio  "), "Ana Studio")
         XCTAssertEqual(LabelLayout.normalized(String(repeating: "x", count: 90)).count, LabelLayout.maxCharacters)

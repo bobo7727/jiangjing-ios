@@ -1,0 +1,52 @@
+# Pictures of the real screens, to look through before a release. Started by hand
+# only and separate from ci.yml and ios-testflight.yml. No secrets, no signing.
+#
+# GitHub offers "Run workflow" only once this file is on the default branch.
+# Before that, push a screenshots/* tag on the commit to photograph.
+name: UI screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["screenshots/*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # -eo pipefail, so a piped command cannot hide a failure
+
+jobs:
+  screenshots:
+    name: Simulator screenshots
+    runs-on: macos-26 # standard runner, free for a public repository
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned XcodeGen and generate the project
+        timeout-minutes: 3
+        run: |
+          git log -1 --format="Build commit: %H %s"
+          source scripts/install-xcodegen.sh
+          "$XCODEGEN_BIN" generate
+      - name: Build once and photograph every page
+        timeout-minutes: 26
+        run: python3 scripts/capture_screenshots.py
+      # Also after a failure: the pictures taken so far and the logs show why.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ui-screenshots
+          path: build/screenshots
+          retention-days: 7
+          if-no-files-found: error

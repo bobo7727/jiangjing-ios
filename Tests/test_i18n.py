@@ -20,6 +20,11 @@ class LocalizationTests(unittest.TestCase):
         self.assertFalse(check_i18n.CJK.search(check_i18n.strip_swift_comments('// 中文\nlet a = 1 /* 注释 */')))
         self.assertTrue(check_i18n.CJK.search(check_i18n.strip_swift_comments('let a = "中文"')))
 
+    def test_no_symbol_that_the_system_replaces_by_language(self):
+        # In Chinese the "Aa" symbol becomes the word for "Format", which then reads as part of the label.
+        for source in sorted((ROOT / 'JiangJing').rglob('*.swift')):
+            self.assertNotRegex(source.read_text(encoding='utf-8'), r'"(textformat|character)[\w.]*"', source.name)
+
 
 if __name__ == '__main__':
     unittest.main()

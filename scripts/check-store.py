@@ -27,7 +27,7 @@ FREE_FILES = (
     'Media/PhotoLibrarySaver.swift', 'Support/ZoomScale.swift', 'Support/MagnifierConfig.swift',
     'Support/Haptics.swift',
 )
-PURCHASE_WORDS = re.compile(r'\b(StoreManager|StoreCatalog|StoreKit|ProStatus|proStatus|isPro|showsProBadge|buyPro|LabelExporter)\b')
+PURCHASE_WORDS = re.compile(r'\b(StoreManager|StoreCatalog|StoreKit|ProStatus|proStatus|isPro|ProOffer|showsProOffer|buyPro|LabelExporter)\b')
 # The only files allowed to read Pro state.
 PRO_STATE_FILES = {
     'Store/StoreState.swift', 'Store/StoreManager.swift', 'Store/StoreBackend.swift', 'Store/StoreCatalog.swift',
@@ -40,6 +40,13 @@ UNLOCK_NOTHING = {
     'zh-Hans': '不会解锁任何功能',
     'zh-Hant': '不會解鎖任何功能',
 }
+
+
+# Prices come only from StoreKit's displayPrice.
+HARD_CODED_PRICE = re.compile(r'[$€£¥￥]\s?\d|\d+\.99\b')
+# Copy that shows a Pro price must also have a version without one and must take it as an argument.
+PRICED_COPY = {'pro.entry.price': 'pro.entry.noPrice', 'pro.price.once': 'pro.price.none',
+               'pro.card.freezePrice': 'pro.card.freezeNoPrice'}
 
 
 def strings(language):
@@ -138,8 +145,29 @@ def problems():
         if phrase not in strings(language).get('support.body', ''):
             add(f'support.body ({language}) must say the tip {phrase!r}')
 
+    # f2) no hard-coded price in the app; every priced Pro line has a price-free twin.
+    for language in UNLOCK_NOTHING:
+        table = strings(language)
+        for key, value in table.items():
+            if HARD_CODED_PRICE.search(value):
+                add(f'{key} ({language}) hard-codes a price')
+        for priced, plain in PRICED_COPY.items():
+            if '%@' not in table.get(priced, '') or not table.get(plain) or '%@' in table[plain]:
+                add(f'{priced}/{plain} ({language}) must be a priced line and its price-free twin')
+    for path in sorted(APP.rglob('*.swift')):
+        code = re.sub(r'//[^\n]*', '', path.read_text(encoding='utf-8'))
+        if any(HARD_CODED_PRICE.search(s) for s in re.findall(r'"[^"\n]*"', code)):
+            add(f'{path.relative_to(APP).as_posix()} hard-codes a price')
+
+    # f3) offers wait for a confirmed "not owned", and the tip stays quieter than Pro.
+    if 'var showsProOffer: Bool { ProOffer.isVisible(proStatus) }' not in manager:
+        add('StoreManager.showsProOffer must follow ProOffer.isVisible(proStatus)')
+    tip_button = support[support.find('buyTip'):][:400]
+    if 'CraftButtonStyle(prominent: false)' not in tip_button:
+        add('the tip button must stay secondary to Pro')
+
     # g) UserDefaults use requires the required-reason declaration (CA92.1: app-only preferences).
-    uses_defaults = any('UserDefaults' in p.read_text(encoding='utf-8') for p in APP.rglob('*.swift'))
+    uses_defaults = any(re.search(r'UserDefaults|@AppStorage', p.read_text(encoding='utf-8')) for p in APP.rglob('*.swift'))
     manifest = plistlib.loads((APP / 'PrivacyInfo.xcprivacy').read_bytes())
     declared = {entry.get('NSPrivacyAccessedAPIType'): entry.get('NSPrivacyAccessedAPITypeReasons')
                 for entry in manifest.get('NSPrivacyAccessedAPITypes', [])}

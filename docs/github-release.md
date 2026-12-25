@@ -3,7 +3,9 @@
 - [ci.yml](../.github/workflows/ci.yml)：不签名的模拟器编译和测试。PR、推到 `main`、手动都能跑，不接触任何密钥。
 - [ios-testflight.yml](../.github/workflows/ios-testflight.yml)：签名并上传 TestFlight，只由 `ios-testflight/*` tag 触发。只上传，不提交任何审核。
 
-本仓库是公开的：日志任何人可看，所以两条流程都不上传 artifact。`codemagic.yaml` 保留备用。
+- [screenshots.yml](../.github/workflows/screenshots.yml)：在模拟器上拍真实界面，只供送审前查看，不签名、不上传 TestFlight，和上面两条互不影响。手动触发：Actions → UI screenshots → Run workflow，或 `gh workflow run screenshots.yml --ref <分支>`；这个文件合入 `main` 之前 GitHub 不提供手动按钮，改为推 `screenshots/<名字>` tag。产物 `ui-screenshots` 保留 7 天，每个机型和语言一个文件夹。取景画面、购买状态和价格是测试数据（价格取自 `StoreKitConfig/JiangJing.storekit`，不是 App Store Connect 的实时价格）；测试画面只在 DEBUG 编译，`verify-app.py` 会拒绝含有它的真机包。
+
+本仓库是公开的：日志和产物任何人可看，所以前两条流程都不上传 artifact；截图里没有用户数据。`codemagic.yaml` 保留备用。
 
 ## 一次性设置（仓库管理员，三项都必须在第一次推 tag 之前完成）
 

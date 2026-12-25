@@ -10,6 +10,9 @@ struct MagnifierScreen: View {
     @State private var showLibrary = false
     @State private var showPrivacy = false
     @State private var showSupport = false
+    @State private var showPro = false
+    @AppStorage(ProOffer.seenKey) private var proEntrySeen = false
+    @State private var headerHeight: CGFloat = 0
     @State private var labelPhoto: FrozenPhoto?
     @State private var pendingShareID: UUID?
 
@@ -29,23 +32,25 @@ struct MagnifierScreen: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            HStack {
-                Button { showLibrary = true } label: {
-                    Label(L10n.mediaTitle, systemImage: "photo.on.rectangle")
+            // Top-aligned: at large text sizes the icons grow, and Pro must not sink onto the sound button.
+            HStack(alignment: .top, spacing: 8) {
+                headerButtons
+                    .measured("header")
+                if showsProEntry {
+                    ProHeaderButton(compact: proEntrySeen) { showPro = true }
+                        .measured("pro")
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                Button { showPrivacy = true } label: {
-                    Label(L10n.privacyTitle, systemImage: "hand.raised")
-                }
-                Button { showSupport = true } label: {
-                    Label(L10n.supportTitle, systemImage: "heart")
-                }
-                .accessibilityLabel(L10n.a11ySupport)
             }
-            .labelStyle(.iconOnly)
-            .font(.title2)
-            .padding(12)
-            .background(.ultraThinMaterial, in: Capsule())
-            .padding(.leading, 20)
+            .background(GeometryReader { proxy in
+                Color.clear
+                    .onAppear { headerHeight = proxy.size.height }
+                    .onChange(of: proxy.size.height) { headerHeight = $0 }
+            })
+            .padding(.horizontal, 20)
+        }
+        .sheet(isPresented: $showPro) {
+            ProPaywallView { showPro = false }
         }
         .sheet(isPresented: $showLibrary) { MediaLibraryView(library: model.media) }
         .sheet(isPresented: $showPrivacy) { PrivacyPolicyView() }
@@ -106,6 +111,32 @@ struct MagnifierScreen: View {
         }
     }
 
+    private var headerButtons: some View {
+        HStack {
+            Button { showLibrary = true } label: {
+                Label(L10n.mediaTitle, systemImage: "photo.on.rectangle")
+            }
+            Button { showPrivacy = true } label: {
+                Label(L10n.privacyTitle, systemImage: "hand.raised")
+            }
+            Button { showSupport = true } label: {
+                Label(L10n.supportTitle, systemImage: "heart")
+            }
+            .accessibilityLabel(L10n.a11ySupport)
+        }
+        .labelStyle(.iconOnly)
+        .font(.title2)
+        .padding(12)
+        .background(.ultraThinMaterial, in: Capsule())
+    }
+
+    private var showsProEntry: Bool {
+        model.authorization == .authorized && model.problem == nil && ProOffer.isVisibleOnCamera(
+            isReady: model.isReady, isRecording: model.isRecording,
+            isCapturing: model.isCapturingPhoto, hasFrozenPhoto: model.frozenPhoto != nil
+        )
+    }
+
     private var alertPresented: Binding<Bool> {
         Binding(
             get: { model.alert != nil },
@@ -138,14 +169,18 @@ struct MagnifierScreen: View {
             )
             .ignoresSafeArea()
 
+            #if DEBUG
+            if let picture = model.screenshotPicture {
+                FullScreenImage(image: picture)
+                    .allowsHitTesting(false)
+            }
+            #endif
+
             if let photo = model.frozenPhoto {
-                Image(uiImage: photo.image)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-                    .ignoresSafeArea()
+                FullScreenImage(image: photo.image)
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel(L10n.freezeHint)
+                    .accessibilityAddTraits(.isImage)
             }
 
             LinearGradient(
@@ -191,9 +226,11 @@ struct MagnifierScreen: View {
                     captureControls.fixedSize(horizontal: false, vertical: true)
                     ScrollView { captureControls }
                 }
+                .measured("controls")
             }
             .padding(.horizontal, 20)
-            .padding(.top, 64)
+            // Below the header row, which grows with the text size.
+            .padding(.top, max(64, headerHeight + 8))
             .padding(.bottom, 8)
 
             if !model.isReady && !model.isRecording {
@@ -239,6 +276,7 @@ struct MagnifierScreen: View {
                         .monospacedDigit()
                         .accessibilityLabel(L10n.a11yZoom)
                         .accessibilityValue(ZoomScale.format(model.zoomFactor))
+                        .measured("zoom")
                     if model.usesCloseUpCamera {
                         Text(L10n.badgeCloseUp)
                             .font(.system(.caption, design: .rounded).weight(.bold))
@@ -250,6 +288,7 @@ struct MagnifierScreen: View {
                 }
                 Spacer()
                 audioButton
+                    .measured("sound")
             }
             if model.isRecording, let started = model.recordingStartedAt {
                 RecordingClock(startedAt: started)
@@ -308,6 +347,53 @@ struct MagnifierScreen: View {
                 showHint = false
             }
         }
+    }
+}
+
+#if DEBUG
+extension MagnifierScreen {
+    /// UI screenshots only: shows the real screen for a prepared model.
+    init(screenshotModel: CameraController) {
+        _model = StateObject(wrappedValue: screenshotModel)
+    }
+}
+
+/// Where the camera controls ended up on screen, for the layout test.
+struct ControlFrames: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+#endif
+
+private extension View {
+    /// Reports the frame to `ControlFrames` in DEBUG; does nothing in a release build.
+    @ViewBuilder func measured(_ name: String) -> some View {
+        #if DEBUG
+        background(GeometryReader { proxy in
+            Color.clear.preference(key: ControlFrames.self, value: [name: proxy.frame(in: .global)])
+        })
+        #else
+        self
+        #endif
+    }
+}
+
+/// Fills the whole screen without taking part in layout. An image that is itself scaled to fill reports its
+/// full-screen height, which stretches the stage past the safe area and pushes the top row into the status bar.
+private struct FullScreenImage: View {
+    let image: UIImage
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            }
+            .clipped()
+            .ignoresSafeArea()
     }
 }
 
