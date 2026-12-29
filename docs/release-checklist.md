@@ -1,16 +1,16 @@
 # 匠镜发布前检查清单
 
-适用于匠镜的 TestFlight 内部测试及后续 App Store 送审。本文记录仓库依据和待执行检查，所有发布复选框默认未勾选，不表示发布条件已经满足。每次发布请记录负责人、提交号、版本/构建号、验收设备和结果。操作说明见 [Codemagic → TestFlight](codemagic.md)，商店字段见 [商店文案](store-copy.md)。
+适用于匠镜的 TestFlight 内部测试及后续 App Store 送审。本文记录仓库依据和待执行检查，所有发布复选框默认未勾选，不表示发布条件已经满足。每次发布请记录负责人、提交号、版本/构建号、验收设备和结果。操作说明见 [Codemagic → TestFlight](codemagic.md)，商店字段见 [1.1.3 商店文案](store/1.1.3.md)。
 
 ## 一、共同前置检查
 
 ### 项目身份与版本
 
-仓库依据：[工程描述](../project.yml)、[Info.plist](../JiangJing/Info.plist)。应用使用 SwiftUI，面向 iPhone、iOS 16+，固定竖屏；Bundle ID 为 `com.jiangjing.magnifier`，当前营销版本为 `1.1.2`，仓库构建号为 `19`。GitHub Actions 打包见 [github-release.md](github-release.md)，它直接使用仓库里的构建号；下文的 Codemagic 流程仅作备用。
+仓库依据：[工程描述](../project.yml)、[Info.plist](../JiangJing/Info.plist)。应用使用 SwiftUI，面向 iPhone、iOS 16+，固定竖屏；Bundle ID 为 `com.jiangjing.magnifier`，当前营销版本为 `1.1.3`，仓库构建号为 `20`。GitHub Actions 打包见 [github-release.md](github-release.md)，它直接使用仓库里的构建号；下文的 Codemagic 流程仅作备用。
 
 - [ ] 核对本次提交、应用名称、Bundle ID、目标平台及最低系统版本，确认 ASC（App Store Connect）应用记录属于正确团队。
-- [ ] 营销版本使用 `MARKETING_VERSION`，对应 `CFBundleShortVersionString`；首版为 `1.0.0`，`1.0.1`（存储提示版），`1.1.0`（打赏版），`1.1.1`（小修复），当前 `1.1.2`（Pro 入口更醒目），后续按实际发布版本递增，并与 ASC 版本记录一致。
-- [ ] 发布构建号使用 Codemagic 提供的正整数 `PROJECT_BUILD_NUMBER`，工作流通过 `agvtool` 写入 `CURRENT_PROJECT_VERSION` / `CFBundleVersion`。上传前与 ASC 历史记录核对，确保递增且未使用；重新上传新包应使用新构建号，不能只依赖仓库默认值或假定 CI 编号永不重置。
+- [ ] 营销版本使用 `MARKETING_VERSION`，对应 `CFBundleShortVersionString`；首版为 `1.0.0`，`1.0.1`（存储提示版），`1.1.0`（打赏版），`1.1.1`（小修复），`1.1.2`（Pro 入口更醒目），当前 `1.1.3`（商店页本地化），后续按实际发布版本递增，并与 ASC 版本记录一致。
+- [ ] GitHub Actions 直接使用仓库的 `CURRENT_PROJECT_VERSION`。备用 Codemagic 流程用 `PROJECT_BUILD_NUMBER`、仓库构建号及 ASC 最新构建号计算实际构建号，再通过 `agvtool` 写入。上传前与 ASC 历史记录核对，确保构建号递增且未使用。
 
 ### 隐私政策网址：TestFlight 前置条件
 
@@ -92,7 +92,7 @@
 
 ## 三、App Store 送审前
 
-- [ ] 依据 [中英文商店文案](store-copy.md)核对最终包功能，替换占位内容、复查字符/字节限制；首版 `1.0.0` 没有“此版本的更新内容”字段，后续版本按实际变更填写。
+- [ ] 依据 [八种语言的商店文案](store/1.1.3.md)核对最终包功能、界面语言说明和字符/字节限制；首版 `1.0.0` 没有“此版本的更新内容”字段，后续版本按实际变更填写。
 - [ ] 为中英文准备真实竖屏 iPhone 截图，展示放大预览、补光、拍照冻结及本机媒体等实际界面。每个所需设备尺寸可提交 1–10 张 JPEG/PNG，无 alpha/透明通道；仅使用获准展示的内容，不暴露客户或个人信息。[Apple 截图规格](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
 - [ ] 上传时按 ASC 当时的必需槽位和实时规格核对像素尺寸、方向、语言及缩放预览；此处不固定完整像素表或显示尺寸名称。当前为 iPhone 应用，不自行承诺 iPad 界面；若支持平台变化需重查要求。
 - [ ] 填写含真实联系方式的支持页面 URL、版权主体及年份，并确认名称可用、发布主体、价格、发行地区和所选地区适用的发布要求。政策 URL 和支持 URL 各司其职，不能留示例地址。

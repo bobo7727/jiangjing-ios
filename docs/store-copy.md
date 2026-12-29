@@ -174,4 +174,4 @@ In this update:
 
 ## 内部参考来源
 
-方法论借鉴，已按本项目改写：只读资料 `/home/xai/agent-inputs/flutter-agent-refs/skills/flutter-publishing/references/store-copy.md` 的按语言拆分字段、围绕真实用途写作和逐项自检方法。字段长度及首版规则已改用 Apple App Store 规范，未沿用其他商店的副标题、短描述或标签规格；未大段复制原文。其他合规、部署与图标参考路径见 [发布检查清单](release-checklist.md)。
+方法论借鉴，已按本项目改写：只读资料 `flutter-publishing/references/store-copy.md` 的按语言拆分字段、围绕真实用途写作和逐项自检方法。字段长度及首版规则已改用 Apple App Store 规范，未沿用其他商店的副标题、短描述或标签规格；未大段复制原文。其他合规、部署与图标参考路径见 [发布检查清单](release-checklist.md)。
